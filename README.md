@@ -41,6 +41,8 @@ include("Lecture8/Lecture8_support.jl")
 include("Lecture9/Lecture9_support.jl")
 # or
 include("Lecture10/Lecture10_support.jl")
+# or
+include("Lecture11/Lecture11_support.jl")
 ```
 
 Loading these files defines the shared functions without running the activities.
@@ -61,7 +63,8 @@ folder instead, use `julia --project=..` and include its support file by name.
 | 7 | `Lecture7/Lecture7_support.jl` | Four activities on composite quadrature, endpoint corrections, Romberg, and periodic integration |
 | 8 | `Lecture8/Lecture8_support.jl` | Six activities on adaptive Simpson, Gaussian rules, Gaussian averages and integral equations |
 | 9 | `Lecture9/Lecture9_support.jl` | Six activities on tensor quadrature, Monte Carlo, Jacobi, Gauss-Seidel and graph propagation |
-| 10 | `Lecture10/Lecture10_support.jl` | Eight activities on spectral radius, convergence orders, bisection, nonlinear fixed points, Newton and equilibrium layers |
+| 10 | `Lecture10/Lecture10_support.jl` | Five activities on spectral radius, convergence orders, bisection and scalar Newton |
+| 11 | `Lecture11/Lecture11_support.jl` | Six activities on nonlinear fixed points, system Newton, secant, Broyden, dense runtime comparisons and equilibrium layers |
 
 Lecture 4 Activities 1–3 cover natural and clamped cubic splines, 4–5 cover
 B-spline bases, 6 compares equispaced and Chebyshev nodes, and 7 fits a
@@ -168,23 +171,78 @@ No script needs the original Dropbox folder or writes into the lecture sources.
 
 ## Lecture 10 (20 November 2026)
 
-Activities 1–8 follow the slides: the positive-definite Jacobi counterexample;
-model convergence orders; bisection; scalar Newton versus bisection; Newton
-with different starting points; the three-variable fixed-point map; Newton
-for the same system; and a two-state equilibrium layer. The last activity
-uses supplied parameters and does not train a model.
+Activities 1–5 follow the retained 30-slide lecture: the positive-definite Jacobi
+counterexample; model convergence orders; bisection; scalar Newton compared
+with bisection; and different starting points for Newton's method.
+The fixed-point theory ends this lecture. Nonlinear-system examples and the
+remaining activities are in Lecture 11.
 
 The shared helpers are `bisect_root`, `fixedpoint_solve`, `newton_solve`, and
-`newton_system`. Bisection stops on the bracket half-width; its `iterations`
-counts bracket reductions and its history also contains the initial midpoint.
-A supplied `contraction=q` lets `fixedpoint_solve` stop on a computable error
-bound, conditional on the proven contraction and self-mapping hypotheses.
-Without that hypothesis, its flag records only a residual test. Newton also
-uses a residual test, handles a zero derivative or singular Jacobian, and
-forms no explicit matrix inverse.
+`newton_system`. Bisection reports a bracket half-width. A supplied contraction
+constant makes the fixed-point error bound conditional on the proven
+contraction and invariant-set hypotheses. Without that argument, fixed-point
+iteration uses a residual test. Scalar and system Newton use residual tests.
+A `converged` flag does not by itself certify the solution error.
 
-The square-root map in Activities 6/7 selects the branch `x[2] >= -0.1`;
-it does not represent all roots of the original three-equation system.
+## Lecture 11 (27 November 2026)
+
+Activities 1–6 follow the slides:
+
+1. The three-variable fixed-point map, a computable error bound, and an exercise
+   on the other square-root branch.
+2. Newton and fixed-point iteration for the same nonlinear system.
+3. Secant slopes, comparison with scalar Newton, and BigFloat checks of the
+   convergence order and normalized-error logarithmic recurrence before rounding dominates.
+4. Broyden and Newton for the same three-variable system. Broyden uses one
+   initial Jacobian evaluation and then only function values for its updates.
+5. A composite-midpoint discretization of the Chandrasekhar H-equation, comparing
+   measured wall time for dense analytic Newton and inverse good Broyden at
+   dimensions 128, 256, 512 and 1024. The integral equation comes from Atkinson
+   (1992), Eq. (1.3); the parameter c=0.9, discretization and timings are ours.
+6. A two-state equilibrium layer solved by fixed-point iteration, Newton and
+   Broyden. This is a fixed-coefficient illustration, not a training benchmark.
+
+The square-root map in Activities 1/2 selects `x[2] >= -0.1`; the exercise after
+Activity 1 asks students to choose the negative branch and verify the original
+equations. The derivative bound alone does not prove that a map preserves its
+chosen domain.
+
+The new shared helpers are `secant_solve(f,x0,x1; ...)`,
+`broyden_system(F,A0,x0; ...)` and `inverse_broyden_system(F,H0,x0; ...)`. All three stop when the equation residual is at most
+`atol`. Secant caches function values and normally records both initial points;
+its `iterations` field counts only points computed after these starts. If the
+first start already passes the test, it returns that point immediately.
+Broyden copies the initial matrix, solves a linear system at each step, and
+updates the matrix with a rank-one correction. It forms no explicit inverse.
+The residual is checked before an update, so successful termination skips the
+unneeded final matrix update. The returned `A`, `last_step` and `last_difference`
+let students check the most recent stored secant equation; the vectors are zero
+if no update was needed. A singular approximation, zero secant slope, nonfinite value
+or stagnation is reported by the solver's `status` rather than as convergence.
+
+The direct Broyden implementation still solves a dense system at each step.
+`inverse_broyden_system` instead stores an inverse approximation and uses only
+matrix-vector products and a rank-one update, costing O(n²) per dense update.
+Its `store_history=false` option omits vector histories while retaining residuals.
+It reports `:update_breakdown` if the update denominator vanishes relative to
+its vector-norm scale at working precision.
+
+Activity 5 uses seven warmed solves per method and dimension, a common residual
+tolerance of 1e-10, and one BLAS thread. It includes construction and copying of
+Broyden's initial identity matrix and Newton's analytic Jacobian/factorization.
+Common kernel setup, compilation and plotting are excluded. Newton retains its
+short vector history; timed inverse Broyden does not. Original BLAS settings are
+restored even if a solve fails. Printed timings and speedups depend on the local
+computer; iteration counts alone do not compare runtime. This comparison uses
+dense solvers, rather than an optimized solver specialized to this equation.
 
 Reading: Bai, Kolter and Koltun, [Deep Equilibrium Models](https://proceedings.neurips.cc/paper/2019/hash/01386bd6d8e091c2ab4c7c7de644d37b-Abstract.html), NeurIPS 2019;
 Bai, Koltun and Kolter, [Stabilizing Equilibrium Models by Jacobian Regularization](https://proceedings.mlr.press/v139/bai21b.html), ICML 2021.
+
+Geng and Kolter, [TorchDEQ: A Library for Deep Equilibrium Models](https://arxiv.org/abs/2310.18605), 2023.
+
+Benchmark source: Atkinson, [A Survey of Numerical Methods for Solving Nonlinear Integral Equations](https://homepage.math.uiowa.edu/~atkinson/papers/NonlinearSurvey.pdf), Journal of Integral Equations and Applications 4(1), 1992, Eq. (1.3).
+
+Secant proof reference: F. A. Potra, [On Q-order and R-order of convergence](https://doi.org/10.1007/BF00939805), J. Optim. Theory Appl. 63 (1989), 415–431, Section 3, pp. 427–428, Eqs. (35)–(39). The slide specializes this general recurrence argument.
+
+Published runtime comparison discussed in the slides: Yan, Jin, Wang and Kotulski, [Numerical Study of a Time-Domain Finite Element Method for Nonlinear Magnetic Problems in Three Dimensions](https://doi.org/10.2528/PIER15091006), Progress In Electromagnetics Research 153 (2015), 69–91, Section 4 and Table 4. These published measurements are separate from Activity 5 timings on the student’s computer.

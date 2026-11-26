@@ -1,4 +1,4 @@
-# Numerical Analysis: shared functions for Lectures 2-10.
+# Numerical Analysis: shared functions for Lectures 2-11.
 # Each lecture support file loads this with:
 #     include(joinpath(@__DIR__, "..", "helper.jl"))
 # Keep helper.jl at the repository root, beside the lecture folders.
@@ -11,7 +11,7 @@ using Plots
 using Printf
 using Random
 
-# NONLINEAR EQUATIONS AND FIXED POINTS (LECTURE 10)
+# NONLINEAR EQUATIONS AND FIXED POINTS (LECTURES 10-11)
 _nl_norm(x::Real) = abs(x)
 _nl_norm(x::AbstractVector) = norm(x,Inf)
 _nl_finite(x::Real) = isfinite(x)
@@ -205,6 +205,214 @@ function newton_system(F,DF,x0::AbstractVector{<:Real};atol=1e-12,maxiter::Integ
     end
     return (x=copy(x),iterations=length(states)-1,converged=status == :residual,status=status,
             iterates=hcat(states...),residuals=residuals,step_norms=step_norms)
+end
+
+"""Secant iteration for a real scalar equation, caching the two function values.
+A normal history contains x0,x1 followed by the newly computed points;
+iterations counts only these new points, so length(iterates)=iterations+2.
+If x0 already passes the residual test, only x0 is recorded and one call is used.
+slopes contains the divided difference used in each completed update.
+converged means abs(f(x)) <= atol, not a certified solution-error bound."""
+function secant_solve(f,x0::Real,x1::Real;atol=1e-12,maxiter::Integer=30)
+    _nl_options(atol,maxiter)
+    isfinite(x0) && isfinite(x1) || throw(ArgumentError("Starting values must be finite."))
+    previous,x = promote(float(x0),float(x1))
+    fprevious = f(previous)
+    fprevious isa Real || throw(ArgumentError("f must return a real number."))
+    states = [previous]; residuals = [abs(fprevious)]; step_norms = [zero(previous)]
+    slopes = typeof(x)[]; calls = 1; iterations = 0
+    if !isfinite(fprevious) || abs(fprevious) <= atol
+        return (x=previous,iterations=0,converged=isfinite(fprevious) && abs(fprevious)<=atol,
+                status=isfinite(fprevious) ? :residual : :nonfinite,
+                iterates=states,residuals=residuals,step_norms=step_norms,slopes=slopes,calls=calls)
+    end
+    fx = f(x); calls += 1
+    fx isa Real || throw(ArgumentError("f must return a real number."))
+    push!(states,x); push!(residuals,abs(fx)); push!(step_norms,abs(x-previous))
+    status = !isfinite(fx) ? :nonfinite : abs(fx)<=atol ? :residual : :maxiter
+    if status == :maxiter
+        for k in 1:maxiter
+            difference = fx-fprevious
+            if x == previous
+                status = :stagnation; break
+            elseif iszero(difference)
+                status = :zero_secant_slope; break
+            end
+            slope = difference/(x-previous)
+            next = x-fx/slope
+            if !isfinite(slope) || !isfinite(next)
+                status = :nonfinite; break
+            end
+            fnext = f(next); calls += 1
+            fnext isa Real || throw(ArgumentError("f must return a real number."))
+            push!(slopes,slope); push!(states,next); push!(residuals,abs(fnext))
+            push!(step_norms,abs(next-x)); iterations += 1
+            old = x
+            previous,fprevious,x,fx = x,fx,next,fnext
+            if !isfinite(fx)
+                status = :nonfinite; break
+            elseif abs(fx)<=atol
+                status = :residual; break
+            elseif x == old
+                status = :stagnation; break
+            end
+        end
+    end
+    return (x=x,iterations=iterations,converged=status==:residual,status=status,
+            iterates=states,residuals=residuals,step_norms=step_norms,slopes=slopes,calls=calls)
+end
+
+"""Broyden's (good) Jacobian update for F(x)=0, starting from A0.
+Solve A*y=-F(x), then set g=F(x+y)-F(x) and A += (g-A*y)*y'/dot(y,y).
+No derivatives or explicit inverse are computed by this helper. A0 is copied.
+Vector histories contain the initial point as column 1; iterations counts steps.
+The residual is checked before a rank-one update, so a successful final step
+does not trigger an unnecessary matrix update. A, last_step and last_difference
+refer to the most recent stored secant update, with A*last_step=last_difference
+up to rounding. If none was stored, the two vectors are zero.
+secant_defects records the residual for each stored update.
+converged records norm(F(x),Inf)<=atol, not a certified solution-error bound."""
+function broyden_system(F,A0::AbstractMatrix{<:Real},x0::AbstractVector{<:Real};
+        atol=1e-12,maxiter::Integer=30)
+    _nl_options(atol,maxiter)
+    n = length(x0)
+    n>0 && all(isfinite,x0) || throw(ArgumentError("Initial vector must be nonempty and finite."))
+    size(A0)==(n,n) || throw(DimensionMismatch("A0 must be square and match x0."))
+    all(isfinite,A0) || throw(ArgumentError("A0 must be finite."))
+    scalar_type = promote_type(float(eltype(x0)),float(eltype(A0)))
+    x = scalar_type.(x0); A = Matrix{scalar_type}(A0); fx = F(x)
+    fx isa AbstractVector{<:Real} && length(fx)==n || throw(DimensionMismatch("F must return a real vector of the same length."))
+    states = [copy(x)]; residuals = [norm(fx,Inf)]; step_norms = [zero(eltype(x))]
+    secant_defects = typeof(residuals[1])[]
+    last_step = zeros(eltype(x),n); last_difference = copy(last_step); calls = 1
+    status = !all(isfinite,fx) ? :nonfinite : residuals[end]<=atol ? :residual : :maxiter
+    if status == :maxiter
+        for k in 1:maxiter
+            y = try
+                -(A\fx)
+            catch err
+                if err isa SingularException || err isa LinearAlgebra.LAPACKException
+                    status = :singular_approximation; break
+                end
+                rethrow()
+            end
+            next = x+y
+            if !all(isfinite,next)
+                status = :nonfinite; break
+            elseif next == x
+                status = :stagnation; break
+            end
+            fnext = F(next); calls += 1
+            fnext isa AbstractVector{<:Real} && length(fnext)==n || throw(DimensionMismatch("F must preserve real vector length."))
+            g = fnext-fx
+            # Use the actual stored step, including arithmetic rounding in x+y.
+            y = next-x
+            x,fx = next,fnext
+            push!(states,copy(x)); push!(residuals,norm(fx,Inf)); push!(step_norms,norm(y,Inf))
+            if !all(isfinite,fx)
+                status = :nonfinite; break
+            elseif residuals[end]<=atol
+                status = :residual; break
+            end
+            denominator = dot(y,y)
+            if !isfinite(denominator) || iszero(denominator)
+                status = :stagnation; break
+            end
+            A += ((g-A*y)/denominator)*transpose(y)
+            last_step,last_difference = copy(y),copy(g)
+            push!(secant_defects,norm(A*y-g,Inf))
+            if !all(isfinite,A)
+                status = :nonfinite; break
+            end
+        end
+    end
+    return (x=copy(x),iterations=length(states)-1,converged=status==:residual,status=status,
+            iterates=hcat(states...),residuals=residuals,step_norms=step_norms,calls=calls,
+            A=A,last_step=last_step,last_difference=last_difference,secant_defects=secant_defects)
+end
+
+"""Inverse form of good Broyden for F(x)=0, starting from H0 ≈ inv(DF(x0)).
+The step is y=-H*F(x). For g=F(x+y)-F(x), update
+H += (y-H*g)*(H'*y)' / dot(y,H*g), using only matrix-vector products and
+an outer-product update. Each dense update costs O(n^2); no factorization or
+matrix-matrix product is used. H0 is copied, and constructing H0 is the caller's cost.
+The residual is checked before updating H at a successful terminal step.
+A denominator that vanishes relative to norm(y)*norm(H*g), at working precision,
+returns :update_breakdown. Other failures are reported as nonfinite or stagnation.
+converged records norm(F(x),Inf)<=atol, not a certified solution-error bound.
+With store_history=false, iterates is nothing; residuals and step_norms are retained.
+Otherwise vector iterates are columns, including the initial vector.
+H, last_step and last_difference describe the most recent stored inverse secant
+update H*last_difference ≈ last_step; the vectors are zero before any update."""
+function inverse_broyden_system(F,H0::AbstractMatrix{<:Real},x0::AbstractVector{<:Real};
+        atol=1e-10,maxiter::Integer=100,store_history::Bool=true)
+    _nl_options(atol,maxiter)
+    n = length(x0)
+    n>0 && all(isfinite,x0) || throw(ArgumentError("Initial vector must be nonempty and finite."))
+    size(H0)==(n,n) || throw(DimensionMismatch("H0 must be square and match x0."))
+    all(isfinite,H0) || throw(ArgumentError("H0 must be finite."))
+    scalar_type = promote_type(float(eltype(x0)),float(eltype(H0)))
+    x = scalar_type.(x0); H = Matrix{scalar_type}(H0)
+    fx = F(x); calls = 1
+    fx isa AbstractVector{<:Real} && length(fx)==n ||
+        throw(DimensionMismatch("F must return a real vector of the same length."))
+    states = store_history ? [copy(x)] : nothing
+    residuals = [norm(fx,Inf)]; step_norms = [zero(eltype(x))]
+    last_step = zeros(eltype(x),n); last_difference = copy(last_step)
+    hg = similar(x); row = similar(x); correction = similar(x)
+    status = !all(isfinite,fx) ? :nonfinite : residuals[end]<=atol ? :residual : :maxiter
+    iterations = 0
+    if status == :maxiter
+        for k in 1:maxiter
+            y = -(H*fx)
+            next = x+y
+            if !all(isfinite,next)
+                status = :nonfinite; break
+            elseif next == x
+                status = :stagnation; break
+            end
+            fnext = F(next); calls += 1
+            fnext isa AbstractVector{<:Real} && length(fnext)==n ||
+                throw(DimensionMismatch("F must preserve real vector length."))
+            g = fnext-fx
+            y = next-x
+            x,fx = next,fnext
+            iterations += 1
+            store_history && push!(states,copy(x))
+            push!(residuals,norm(fx,Inf)); push!(step_norms,norm(y,Inf))
+            if !all(isfinite,fx)
+                status = :nonfinite; break
+            elseif residuals[end]<=atol
+                status = :residual; break
+            end
+            mul!(hg,H,g)
+            denominator = dot(y,hg)
+            ynorm,hgnorm = norm(y),norm(hg)
+            if !isfinite(denominator) || !isfinite(ynorm) || !isfinite(hgnorm)
+                status = :nonfinite; break
+            elseif iszero(ynorm) || iszero(hgnorm) ||
+                    abs(denominator)/ynorm/hgnorm <= eps(scalar_type)
+                status = :update_breakdown; break
+            end
+            mul!(row,transpose(H),y)
+            @. correction = (y-hg)/denominator
+            if scalar_type in (Float32,Float64)
+                BLAS.ger!(one(scalar_type),correction,row,H)
+            else
+                @inbounds for j in 1:n, i in 1:n
+                    H[i,j] += correction[i]*row[j]
+                end
+            end
+            last_step,last_difference = copy(y),copy(g)
+            if !all(isfinite,H)
+                status = :nonfinite; break
+            end
+        end
+    end
+    return (x=copy(x),iterations=iterations,converged=status==:residual,status=status,
+            iterates=store_history ? hcat(states...) : nothing,
+            residuals=residuals,step_norms=step_norms,calls=calls,H=H,
+            last_step=last_step,last_difference=last_difference)
 end
 
 # STATIONARY LINEAR ITERATIONS (LECTURE 9)

@@ -1,9 +1,10 @@
 # Lecture 10 (20 November 2026): spectral radius, nonlinear equations,
-# bisection, fixed-point iteration, Newton and equilibrium networks.
+# bisection, scalar Newton and fixed-point theory.
 # Start in the repository with julia --project=.
 # include("Lecture10/Lecture10_support.jl")
+# Slides and activities for nonlinear systems continue in Lecture 11.
 # Loading imports the shared helper only; run one #= ... =# activity block at a time.
-# All eight numbered activities run independently after loading this file.
+# All five numbered activities run independently after loading this file.
 include(joinpath(@__DIR__, "..", "helper.jl"))
 lecture10_figure_dir = normpath(joinpath(@__DIR__, "..", "figures", "Lecture10"))
 # Before optional figure exports, run mkpath(lecture10_figure_dir).
@@ -151,109 +152,4 @@ println("Iterates starting from x0=0 (including the initial value):")
 println(cycle.iterates)
 # Which starts reach xstar? Why does the local theorem allow the cycle?
 # Try one more x0 and compare. Inspect r.iterates for an individual run.
-=#
-
-# ACTIVITY 6: The Three-Variable Fixed-Point Example.
-# This square-root branch corresponds to x[2] >= -0.1.
-# The original F=0 has another solution on the other square-root branch.
-# The supplied contraction q is a proven bound on [-1,1]^3; the helper cannot
-# verify such a global hypothesis from sampled values.
-#=
-T(x) = [cos(x[2]*x[3])/3+1/6,
-        sqrt(x[1]^2+sin(x[3])+1.06)/9-0.1,
-        -exp(-x[1]*x[2])/20-(10pi-3)/60]
-xstar = [0.5,0.0,-pi/6]
-q = 2sin(1)/3
-r = fixedpoint_solve(T,zeros(3);contraction=q,atol=1e-10)
-println("bounds are certified error bounds conditional on the proven contraction and invariant-set hypotheses.")
-println((root=r.x,iterations=r.iterations,bound=r.bounds[end],
-         actual_error=norm(r.x-xstar,Inf),fixed_point_residual=r.residuals[end],status=r.status))
-errors = [norm(r.iterates[:,k]-xstar,Inf) for k in axes(r.iterates,2)]
-ks = collect(0:r.iterations)
-fig = plot(ks,max.(errors,1e-16);label="Actual error",markershape=:circle,
-    xlabel="iteration k",ylabel="infinity norm",yscale=:log10,
-    title="Fixed-point iteration and its error bound",size=(1100,510),guidefontsize=17,
-    tickfontsize=13,titlefontsize=18,legendfontsize=13,left_margin=12Plots.mm,
-    bottom_margin=11Plots.mm,right_margin=6Plots.mm,top_margin=6Plots.mm)
-plot!(fig,ks,max.(r.bounds,1e-16);label="Contraction error bound",linestyle=:dash,linewidth=2)
-display(fig)
-# Optional export: savefig(fig,joinpath(lecture10_figure_dir,"activity6.pdf"))
-
-# EXERCISE: Find the other solution (after the positive-branch plot).
-# Copy the map T above to Tminus and change ONLY its second component
-# to select the branch x[2] + 0.1 < 0. Keep the first and third components.
-# Before reusing contraction=q, justify self-mapping on [-1,1]^3 and the
-# same derivative bound for the modified map.
-# Then complete and run:
-# rminus = fixedpoint_solve(Tminus,zeros(3);contraction=q,atol=1e-10)
-# (rminus.x, rminus.iterations, rminus.bounds[end])
-# Check x[2] < -0.1 and substitute the computed vector into all three
-# original equations. Report the solution and iteration count.
-=#
-
-# ACTIVITY 7: Newton for the Three-Variable System.
-# The Jacobian solve uses DF(x) \ F(x), never inv(DF(x)).
-#=
-F(x) = [3x[1]-cos(x[2]*x[3])-0.5,
-        x[1]^2-81(x[2]+0.1)^2+sin(x[3])+1.06,
-        exp(-x[1]*x[2])+20x[3]+(10pi-3)/3]
-DF(x) = [3.0 x[3]*sin(x[2]*x[3]) x[2]*sin(x[2]*x[3]);
-         2x[1] -162(x[2]+0.1) cos(x[3]);
-         -x[2]*exp(-x[1]*x[2]) -x[1]*exp(-x[1]*x[2]) 20.0]
-T(x) = [cos(x[2]*x[3])/3+1/6,
-        sqrt(x[1]^2+sin(x[3])+1.06)/9-0.1,
-        -exp(-x[1]*x[2])/20-(10pi-3)/60]
-x0 = [0.1,0.1,-0.1]
-xstar = [0.5,0.0,-pi/6]
-nr = newton_system(F,DF,x0;atol=1e-12)
-fp = fixedpoint_solve(T,x0;contraction=2sin(1)/3,atol=1e-12)
-println((Newton=nr.x,iterations=nr.iterations,residual=nr.residuals[end],status=nr.status))
-println((Fixed_point=fp.x,iterations=fp.iterations,bound=fp.bounds[end],status=fp.status))
-fig = plot(;xlabel="iteration k",ylabel="actual error in infinity norm",yscale=:log10,
-    title="The original three-variable example",size=(1100,510),guidefontsize=17,
-    tickfontsize=13,titlefontsize=18,legendfontsize=13,left_margin=12Plots.mm,
-    bottom_margin=11Plots.mm,right_margin=6Plots.mm,top_margin=6Plots.mm)
-for (name,r) in (("Fixed point",fp),("Newton",nr))
-    local errors = [norm(r.iterates[:,k]-xstar,Inf) for k in axes(r.iterates,2)]
-    plot!(fig,0:r.iterations,max.(errors,1e-16);label=name,markershape=:circle,linewidth=2)
-end
-display(fig)
-# Optional export: savefig(fig,joinpath(lecture10_figure_dir,"activity7.pdf"))
-=#
-
-# ACTIVITY 8: A Two-State Equilibrium Network.
-# A numerical illustration of a DEQ, with fixed coefficients and no training.
-# Bai, Kolter and Koltun, Deep Equilibrium Models, NeurIPS 2019:
-# https://proceedings.neurips.cc/paper/2019/hash/01386bd6d8e091c2ab4c7c7de644d37b-Abstract.html
-#=
-W = [0.35 0.10;-0.05 0.30]
-b = [1.0,-0.5]
-u = 0.5
-T(z) = tanh.(W*z+u*b)
-F(z) = z-T(z)
-DF(z) = I-Diagonal(1 .- T(z).^2)*W
-q = opnorm(W,Inf) # 0.45: maximum absolute row sum
-# Coordinatewise tanh is 1-Lipschitz, so q is a proven global contraction bound.
-# contraction=q is optional. For k >= 1, it stops on the certified error bound
-# q/(1-q)*norm(z_new-z_old,Inf) <= atol; the iteration update is unchanged.
-# Omitting contraction instead stops on norm(T(z)-z,Inf) <= atol.
-# For example: fixedpoint_solve(T,zeros(2);atol=1e-12)
-fp = fixedpoint_solve(T,zeros(2);contraction=q,atol=1e-12)
-nr = newton_system(F,DF,zeros(2);atol=1e-12)
-println("Toy equilibrium state: z = tanh(W*z + u*b). No network is trained in this activity.")
-println((q=q,fixed_point=fp.x,Newton=nr.x,agreement=norm(fp.x-nr.x,Inf)))
-println((fixed_point_iterations=fp.iterations,Newton_iterations=nr.iterations,
-         fixed_point_bound=fp.bounds[end],Newton_residual=nr.residuals[end]))
-stateplot = plot(0:fp.iterations,transpose(fp.iterates);label=["state z_1" "state z_2"],
-    xlabel="fixed-point iteration k",ylabel="state value",title="Equilibrium state",linewidth=2)
-resplot = plot(;xlabel="iteration k",ylabel="nonlinear residual",yscale=:log10,
-    title="Two solvers for the same equilibrium")
-for (name,r) in (("Fixed point",fp),("Newton",nr))
-    plot!(resplot,0:r.iterations,max.(r.residuals,1e-16);label=name,markershape=:circle,linewidth=2)
-end
-fig = plot(stateplot,resplot;layout=(1,2),size=(1400,520),guidefontsize=17,
-    tickfontsize=13,titlefontsize=18,legendfontsize=13,left_margin=11Plots.mm,
-    bottom_margin=11Plots.mm,right_margin=6Plots.mm,top_margin=6Plots.mm)
-display(fig)
-# Optional export: savefig(fig,joinpath(lecture10_figure_dir,"activity8.pdf"))
 =#

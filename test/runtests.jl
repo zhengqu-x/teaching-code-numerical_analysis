@@ -108,7 +108,8 @@ end
                                     ("Lecture7/Lecture7_support.jl",4),
                                     ("Lecture8/Lecture8_support.jl",6),
                                     ("Lecture9/Lecture9_support.jl",6),
-                                    ("Lecture10/Lecture10_support.jl",8))
+                                    ("Lecture10/Lecture10_support.jl",5),
+                                    ("Lecture11/Lecture11_support.jl",6))
         path = joinpath(CODE_ROOT,relative_path)
         source = read(path,String)
         pattern = r"(?ms)^#(?: %% Activity| ACTIVITY) (\d+):[^\n]*\n.*?^[ \t]*#=\n(.*?)^[ \t]*=#"
@@ -167,5 +168,9 @@ end
 include("stationary_iteration.jl")
 
 include("nonlinear_equations.jl")
+
+include("secant_broyden.jl")
+
+include("inverse_broyden.jl")
 
 println("All teaching-code tests passed.")
