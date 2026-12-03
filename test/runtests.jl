@@ -109,7 +109,8 @@ end
                                     ("Lecture8/Lecture8_support.jl",6),
                                     ("Lecture9/Lecture9_support.jl",6),
                                     ("Lecture10/Lecture10_support.jl",5),
-                                    ("Lecture11/Lecture11_support.jl",6))
+                                    ("Lecture11/Lecture11_support.jl",6),
+                                    ("Lecture12/Lecture12_support.jl",6))
         path = joinpath(CODE_ROOT,relative_path)
         source = read(path,String)
         pattern = r"(?ms)^#(?: %% Activity| ACTIVITY) (\d+):[^\n]*\n.*?^[ \t]*#=\n(.*?)^[ \t]*=#"
@@ -174,3 +175,5 @@ include("secant_broyden.jl")
 include("inverse_broyden.jl")
 
 println("All teaching-code tests passed.")
+
+include("fourier.jl")

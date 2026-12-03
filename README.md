@@ -43,6 +43,8 @@ include("Lecture9/Lecture9_support.jl")
 include("Lecture10/Lecture10_support.jl")
 # or
 include("Lecture11/Lecture11_support.jl")
+# or
+include("Lecture12/Lecture12_support.jl")
 ```
 
 Loading these files defines the shared functions without running the activities.
@@ -65,6 +67,7 @@ folder instead, use `julia --project=..` and include its support file by name.
 | 9 | `Lecture9/Lecture9_support.jl` | Six activities on tensor quadrature, Monte Carlo, Jacobi, Gauss-Seidel and graph propagation |
 | 10 | `Lecture10/Lecture10_support.jl` | Five activities on spectral radius, convergence orders, bisection and scalar Newton |
 | 11 | `Lecture11/Lecture11_support.jl` | Six activities on nonlinear fixed points, system Newton, secant, Broyden, dense runtime comparisons and equilibrium layers |
+| 12 | `Lecture12/Lecture12_support.jl` | Six activities on Broyden convergence, DFT, radix-2 FFT, spectra, convolution and Fourier multipliers |
 
 Lecture 4 Activities 1–3 cover natural and clamped cubic splines, 4–5 cover
 B-spline bases, 6 compares equispaced and Chebyshev nodes, and 7 fits a
@@ -246,3 +249,44 @@ Benchmark source: Atkinson, [A Survey of Numerical Methods for Solving Nonlinear
 Secant proof reference: F. A. Potra, [On Q-order and R-order of convergence](https://doi.org/10.1007/BF00939805), J. Optim. Theory Appl. 63 (1989), 415–431, Section 3, pp. 427–428, Eqs. (35)–(39). The slide specializes this general recurrence argument.
 
 Published runtime comparison discussed in the slides: Yan, Jin, Wang and Kotulski, [Numerical Study of a Time-Domain Finite Element Method for Nonlinear Magnetic Problems in Three Dimensions](https://doi.org/10.2528/PIER15091006), Progress In Electromagnetics Research 153 (2015), 69–91, Section 4 and Table 4. These published measurements are separate from Activity 5 timings on the student’s computer.
+
+## Lecture 12 (4 December 2026)
+
+The lecture restores the original FFT slides and their notation. Activity 1
+accompanies the Broyden convergence proof. Activities 2–6 below remain optional
+FFT examples; they are not numbered activities in the restored slides:
+
+1. Broyden convergence at a known two-variable root. At 256-bit precision,
+   compare the full Frobenius matrix error `eta`, the directional error `psi`,
+   and successive Euclidean solution-error ratios. Check the exact identity
+   `eta_next^2 = eta^2 - psi^2 + beta^2`. The initial approximation is close to
+   the root Jacobian; this illustrates a local theorem.
+2. Direct DFT, inverse DFT, conjugate symmetry and Parseval’s identity for a
+   four-point vector. Mathematical entry `a_j` is stored as `a[j+1]`.
+3. Compare the direct DFT and recursive radix-2 FFT at lengths 64–1024. Both
+   compute the same transform. Print numerical differences and warmed median
+   times, and plot the operation-count model alongside measured times.
+4. Resolve frequencies 3 and 5 in 64 periodic samples and reconstruct the
+   samples. A second check shows that frequencies 3 and 19 alias at 16 nodes.
+5. Ordinary and circular convolution. Zero padding to length 8 recovers all
+   five product coefficients; length 4 wraps the last coefficient to index 0.
+6. A prescribed Fourier multiplier removes frequency 23 while retaining 3 and 7.
+   Check its equality with circular convolution by the inverse-transformed
+   weights. This isolates the linear spectral operation discussed in FNO; no
+   neural network is trained in the activity.
+
+`dft_direct` and `idft_direct` accept any positive length. `fft_radix2` and
+`ifft_radix2` require a positive power of two, including one. The forward
+transform uses a negative exponent and no scaling, and the inverse divides by
+N. These classroom functions return `ComplexF64`, leave their inputs unchanged,
+and require no additional package. They illustrate the algorithm rather than
+replace an optimized FFT library. `circular_convolution_fft` requires two equal
+power-of-two lengths; `linear_convolution_fft` pads automatically to the next
+power of two at least `length(f)+length(g)-1`.
+
+References: Dennis and Moré, [Quasi-Newton Methods, Motivation and Theory](https://doi.org/10.1137/1019005), SIAM Review 19 (1977), 46–89;
+Dennis and Moré, [A Characterization of Superlinear Convergence and Its Application to Quasi-Newton Methods](https://doi.org/10.1090/S0025-5718-1974-0343589-1), Math. Comp. 28 (1974), 549–560;
+Cooley and Tukey, [An Algorithm for the Machine Calculation of Complex Fourier Series](https://doi.org/10.1090/S0025-5718-1965-0178586-1), Math. Comp. 19 (1965), 297–301.
+
+Optional further reading: Li et al., [Fourier Neural Operator for Parametric Partial Differential Equations](https://openreview.net/forum?id=c8P9NQVtmnO), ICLR 2021;
+Guibas et al., [Efficient Token Mixing for Transformers via Adaptive Fourier Neural Operators](https://openreview.net/forum?id=EXHG-A3jlM), ICLR 2022.

@@ -1,4 +1,4 @@
-# Numerical Analysis: shared functions for Lectures 2-11.
+# Numerical Analysis: shared functions for Lectures 2-12.
 # Each lecture support file loads this with:
 #     include(joinpath(@__DIR__, "..", "helper.jl"))
 # Keep helper.jl at the repository root, beside the lecture folders.
@@ -10,6 +10,80 @@ using LinearAlgebra
 using Plots
 using Printf
 using Random
+
+# DISCRETE FOURIER TRANSFORMS (LECTURE 12)
+# Mathematical entry a_j is stored at a[j+1]. The forward transform has a
+# negative exponential and no normalization; the inverse divides by N.
+# These classroom implementations use ComplexF64 and introduce no new package.
+"""Direct O(N^2) DFT of a nonempty finite vector, in natural frequency order.
+Compute the N roots once, then use their indices in the double sum."""
+function dft_direct(a::AbstractVector{<:Number})
+    N = length(a)
+    N > 0 || throw(ArgumentError("The input vector must be nonempty."))
+    all(isfinite,a) || throw(ArgumentError("The input must be finite."))
+    values = ComplexF64.(a)
+    roots = [cis(-2pi*j/N) for j in 0:N-1]
+    c = zeros(ComplexF64,N)
+    for k in 0:N-1, j in 0:N-1
+        c[k+1] += values[j+1]*roots[mod(k*j,N)+1]
+    end
+    return c
+end
+
+"""Inverse of dft_direct: positive exponential and normalization by N."""
+function idft_direct(c::AbstractVector{<:Number})
+    return conj.(dft_direct(conj.(c)))./length(c)
+end
+
+# Internal recursion: the public entry point checks the input once.
+function _fft_radix2(a::Vector{ComplexF64})
+    N = length(a)
+    N == 1 && return copy(a)
+    E = _fft_radix2(a[1:2:end]) # a_0,a_2,...
+    O = _fft_radix2(a[2:2:end]) # a_1,a_3,...
+    M = N ÷ 2
+    c = similar(a)
+    for k in 0:M-1
+        t = cis(-2pi*k/N)*O[k+1]
+        c[k+1] = E[k+1]+t
+        c[k+M+1] = E[k+1]-t
+    end
+    return c
+end
+
+"""Recursive radix-2 FFT. N must be a positive power of two, including N=1.
+Returns the same unnormalized negative-exponent DFT as dft_direct.
+This transparent allocating implementation is for teaching, not a replacement
+for an optimized FFT library. The input is not modified."""
+function fft_radix2(a::AbstractVector{<:Number})
+    N = length(a)
+    ispow2(N) || throw(ArgumentError("The input length must be a positive power of two."))
+    all(isfinite,a) || throw(ArgumentError("The input must be finite."))
+    return _fft_radix2(ComplexF64.(a))
+end
+
+"""Inverse radix-2 FFT, computed by conjugation and division by N."""
+function ifft_radix2(c::AbstractVector{<:Number})
+    return conj.(fft_radix2(conj.(c)))./length(c)
+end
+
+"""Length-N circular convolution using radix-2 FFTs. Inputs have the same
+positive power-of-two length. Returns complex values, retaining roundoff."""
+function circular_convolution_fft(f::AbstractVector{<:Number},g::AbstractVector{<:Number})
+    length(f) == length(g) || throw(DimensionMismatch("Circular convolution needs equal lengths."))
+    return ifft_radix2(fft_radix2(f).*fft_radix2(g))
+end
+
+"""Ordinary linear convolution using zero padding to a power of two at least
+length(f)+length(g)-1. Returns precisely that many complex coefficients."""
+function linear_convolution_fft(f::AbstractVector{<:Number},g::AbstractVector{<:Number})
+    !isempty(f) && !isempty(g) || throw(ArgumentError("Both input vectors must be nonempty."))
+    output_length = length(f)+length(g)-1
+    N = nextpow(2,output_length)
+    fp = vcat(ComplexF64.(f),zeros(ComplexF64,N-length(f)))
+    gp = vcat(ComplexF64.(g),zeros(ComplexF64,N-length(g)))
+    return circular_convolution_fft(fp,gp)[1:output_length]
+end
 
 # NONLINEAR EQUATIONS AND FIXED POINTS (LECTURES 10-11)
 _nl_norm(x::Real) = abs(x)
