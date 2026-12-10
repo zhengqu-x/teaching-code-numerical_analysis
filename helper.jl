@@ -1,4 +1,4 @@
-# Numerical Analysis: shared functions for Lectures 2-12.
+# Numerical Analysis: shared functions for Lectures 2-13.
 # Each lecture support file loads this with:
 #     include(joinpath(@__DIR__, "..", "helper.jl"))
 # Keep helper.jl at the repository root, beside the lecture folders.
@@ -10,6 +10,63 @@ using LinearAlgebra
 using Plots
 using Printf
 using Random
+
+# SCALAR INITIAL-VALUE PROBLEMS (LECTURE 13)
+"""Solve y'=f(x,y), y(a)=y0 on N equal subintervals of [a,b].
+Methods: :euler, :taylor2, :midpoint, :modified_euler, :rk2_two_thirds,
+:rk2 (custom coefficients), or :rk4. All are explicit scalar formulas.
+Taylor2 needs fx and fy. Custom rk2_coeffs=(c1,c2,a2,b21) specify the
+two-stage formula; the helper does not assume these coefficients give order 2.
+Return x, y, h, rhs_calls, and derivative_calls. Mathematical y_i is y[i+1].
+Loading the helper does not solve an ODE or generate a plot."""
+function ode_solve(f,a::Real,b::Real,y0::Real,N::Integer;
+        method::Symbol=:euler,fx=nothing,fy=nothing,
+        rk2_coeffs=(0.0,1.0,0.5,0.5))
+    isfinite(a) && isfinite(b) && a<b || throw(ArgumentError("Require finite a<b."))
+    isfinite(y0) || throw(ArgumentError("The initial value must be finite."))
+    N>0 || throw(ArgumentError("N must be a positive subinterval count."))
+    method in (:euler,:taylor2,:midpoint,:modified_euler,:rk2_two_thirds,:rk2,:rk4) ||
+        throw(ArgumentError("Unknown explicit ODE method."))
+    method == :taylor2 && (fx === nothing || fy === nothing) &&
+        throw(ArgumentError("Taylor2 requires both fx and fy."))
+    coeffs = method == :modified_euler ? (0.5,0.5,1.0,1.0) :
+             method == :rk2_two_thirds ? (0.25,0.75,2/3,2/3) :
+             method == :rk2 ? rk2_coeffs : (0.0,1.0,0.5,0.5)
+    length(coeffs)==4 && all(isfinite,coeffs) ||
+        throw(ArgumentError("rk2_coeffs must contain four finite numbers."))
+    left,right,initial = promote(float(a),float(b),float(y0))
+    x = collect(range(left,right,length=N+1))
+    h = (right-left)/N
+    y = fill(zero(initial),N+1); y[1] = initial
+    rhs_calls = 0
+    derivative_calls = 0
+    for i in 1:N
+        xi,yi = x[i],y[i]
+        K1 = f(xi,yi); rhs_calls += 1
+        K1 isa Real && isfinite(K1) || throw(ArgumentError("f must return a finite real number."))
+        next = if method == :euler
+            yi+h*K1
+        elseif method == :taylor2
+            dx,dy = fx(xi,yi),fy(xi,yi); derivative_calls += 2
+            dx isa Real && dy isa Real && isfinite(dx) && isfinite(dy) ||
+                throw(ArgumentError("fx and fy must return finite real numbers."))
+            yi+h*K1+(h^2/2)*(dx+dy*K1)
+        elseif method == :rk4
+            K2 = f(xi+h/2,yi+h*K1/2)
+            K3 = f(xi+h/2,yi+h*K2/2)
+            K4 = f(xi+h,yi+h*K3)
+            rhs_calls += 3
+            yi+(h/6)*(K1+2K2+2K3+K4)
+        else
+            c1,c2,a2,b21 = coeffs
+            K2 = f(xi+a2*h,yi+b21*h*K1); rhs_calls += 1
+            yi+h*(c1*K1+c2*K2)
+        end
+        next isa Real && isfinite(next) || throw(ArgumentError("The ODE step produced a nonfinite or nonreal value."))
+        y[i+1] = next
+    end
+    return (;x,y,h,rhs_calls,derivative_calls)
+end
 
 # DISCRETE FOURIER TRANSFORMS (LECTURE 12)
 # Mathematical entry a_j is stored at a[j+1]. The forward transform has a
@@ -33,6 +90,25 @@ end
 """Inverse of dft_direct: positive exponential and normalization by N."""
 function idft_direct(c::AbstractVector{<:Number})
     return conj.(dft_direct(conj.(c)))./length(c)
+end
+
+"""Evaluate f_N(x) from unnormalized forward DFT coefficients c.
+Use positive and negative frequencies, with the even-N Nyquist term written
+as c[N÷2+1]*cos(N*x/2). Mathematical c_k is stored at c[k+1].
+For real samples, the result is real up to floating-point error. The return
+value is complex so that the same formula also accepts complex sample data."""
+function trig_value(c::AbstractVector{<:Number},x::Real)
+    N = length(c)
+    N>0 || throw(ArgumentError("The coefficient vector must be nonempty."))
+    all(isfinite,c) && isfinite(x) || throw(ArgumentError("Coefficients and x must be finite."))
+    value = complex(c[1])
+    for k in 1:((N-1)÷2)
+        value += c[k+1]*cis(k*x)+c[N-k+1]*cis(-k*x)
+    end
+    if iseven(N)
+        value += c[N÷2+1]*cos(N*x/2)
+    end
+    return value/N
 end
 
 # Internal recursion: the public entry point checks the input once.

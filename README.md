@@ -45,6 +45,8 @@ include("Lecture10/Lecture10_support.jl")
 include("Lecture11/Lecture11_support.jl")
 # or
 include("Lecture12/Lecture12_support.jl")
+# or
+include("Lecture13/Lecture13_support.jl")
 ```
 
 Loading these files defines the shared functions without running the activities.
@@ -68,6 +70,7 @@ folder instead, use `julia --project=..` and include its support file by name.
 | 10 | `Lecture10/Lecture10_support.jl` | Five activities on spectral radius, convergence orders, bisection and scalar Newton |
 | 11 | `Lecture11/Lecture11_support.jl` | Six activities on nonlinear fixed points, system Newton, secant, Broyden, dense runtime comparisons and equilibrium layers |
 | 12 | `Lecture12/Lecture12_support.jl` | Six activities on Broyden convergence, DFT, radix-2 FFT, spectra, convolution and Fourier multipliers |
+| 13 | `Lecture13/Lecture13_support.jl` | Four activities on trigonometric interpolation, DFT versus FFT timing, Euler/midpoint and convergence orders of Taylor/RK2 methods |
 
 Lecture 4 Activities 1–3 cover natural and clamped cubic splines, 4–5 cover
 B-spline bases, 6 compares equispaced and Chebyshev nodes, and 7 fits a
@@ -290,3 +293,49 @@ Cooley and Tukey, [An Algorithm for the Machine Calculation of Complex Fourier S
 
 Optional further reading: Li et al., [Fourier Neural Operator for Parametric Partial Differential Equations](https://openreview.net/forum?id=c8P9NQVtmnO), ICLR 2021;
 Guibas et al., [Efficient Token Mixing for Transformers via Adaptive Fourier Neural Operators](https://openreview.net/forum?id=EXHG-A3jlM), ICLR 2022.
+
+## Lecture 13 (11 December 2026)
+
+The lecture retains DFT and trigonometric interpolation, then extends the IVP
+material from the 2025 lectures: well-posedness, forward/backward/central Euler,
+local and global error analysis with proofs, higher-order Taylor formulas and
+two-stage Runge–Kutta order conditions. The same scalar example is used throughout.
+Load `include("Lecture13/Lecture13_support.jl")` and run the four blocks:
+
+1. Real trigonometric interpolation from four samples, then nine samples of a
+   degree-four trigonometric polynomial. The extra sine term is invisible on
+   the four-point grid; the nine-point interpolant recovers the full polynomial.
+2. Direct DFT versus radix-2 FFT at lengths 32, 64, ..., 4096. Use the same
+   input for both methods at each length and report the median of five warmed
+   runs. Print a formatted table of milliseconds, speedups, doubling ratios
+   and relative output differences; plot timings against scaled `n^2` and
+   `n*log2(n)` references and plot the measured speedup. Input generation,
+   accuracy checks, printing and plotting are outside the timers. Both
+   algorithms compute the same DFT; small-input overhead and allocations can
+   make measured timing ratios depart from the asymptotic growth model.
+3. Forward Euler, backward Euler and explicit midpoint on the same scalar IVP.
+4. Compare Euler, Taylor2, midpoint and modified Euler at N=10,20,40,80,160.
+   Print maximum grid errors, successive error ratios and observed orders, with
+   blank first-row ratios. Plot the errors with order-one and order-two references.
+   Report calls to `f` and calls to `f_x`/`f_y` separately; equal meshes have
+   different evaluation costs. Ratios tend to two for Euler and four for the
+   three second-order methods.
+
+`trig_value(c,x)` evaluates the trigonometric interpolant from the unnormalized
+forward DFT coefficients `c=dft_direct(a)`. It uses positive and negative
+frequencies and, for even N, a single Nyquist cosine term. Real sample data give
+real values up to rounding error; the helper returns complex values. Do not
+repeat the periodic endpoint when constructing sample nodes.
+
+The shared `ode_solve(f,a,b,y0,N;method=...)` uses N equal subintervals and
+returns `x`, `y`, `h`, `rhs_calls` and `derivative_calls`. Mathematical `y_i` is
+stored at `y[i+1]`. Activity 3 uses `:euler` and `:midpoint`; backward Euler is
+solved with a short problem-specific loop. Activity 4 also uses `:taylor2` and
+`:modified_euler`; Taylor2 receives `fx` and `fy`. Each activity defines its own
+data and runs independently after the support file is loaded.
+
+No additional package is needed. Activity 2 timings depend on the computer;
+compare the growth and speedup rather than expecting the same milliseconds as
+in class. To save a figure, run `mkpath(lecture13_figure_dir)` and the optional
+`savefig` line at the end of that activity. Figures are written to
+`figures/Lecture13/` and are not required to run subsequent activities.
