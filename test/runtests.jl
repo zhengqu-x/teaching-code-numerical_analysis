@@ -111,7 +111,8 @@ end
                                     ("Lecture10/Lecture10_support.jl",5),
                                     ("Lecture11/Lecture11_support.jl",6),
                                     ("Lecture12/Lecture12_support.jl",6),
-                                    ("Lecture13/Lecture13_support.jl",4))
+                                    ("Lecture13/Lecture13_support.jl",4),
+                                    ("Lecture14/Lecture14_support.jl",4))
         path = joinpath(CODE_ROOT,relative_path)
         source = read(path,String)
         pattern = r"(?ms)^#(?: %% Activity| ACTIVITY) (\d+):[^\n]*\n.*?^[ \t]*#=\n(.*?)^[ \t]*=#"

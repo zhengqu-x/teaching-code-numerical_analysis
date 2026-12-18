@@ -47,6 +47,8 @@ include("Lecture11/Lecture11_support.jl")
 include("Lecture12/Lecture12_support.jl")
 # or
 include("Lecture13/Lecture13_support.jl")
+# or
+include("Lecture14/Lecture14_support.jl")
 ```
 
 Loading these files defines the shared functions without running the activities.
@@ -71,6 +73,7 @@ folder instead, use `julia --project=..` and include its support file by name.
 | 11 | `Lecture11/Lecture11_support.jl` | Six activities on nonlinear fixed points, system Newton, secant, Broyden, dense runtime comparisons and equilibrium layers |
 | 12 | `Lecture12/Lecture12_support.jl` | Six activities on Broyden convergence, DFT, radix-2 FFT, spectra, convolution and Fourier multipliers |
 | 13 | `Lecture13/Lecture13_support.jl` | Four activities on trigonometric interpolation, DFT versus FFT timing, Euler/midpoint and convergence orders of Taylor/RK2 methods |
+| 14 | `Lecture14/Lecture14_support.jl` | Four activities on Euler methods, local and global error, second-order Taylor, and two-stage Runge–Kutta |
 
 Lecture 4 Activities 1–3 cover natural and clamped cubic splines, 4–5 cover
 B-spline bases, 6 compares equispaced and Chebyshev nodes, and 7 fits a
@@ -339,3 +342,18 @@ compare the growth and speedup rather than expecting the same milliseconds as
 in class. To save a figure, run `mkpath(lecture13_figure_dir)` and the optional
 `savefig` line at the end of that activity. Figures are written to
 `figures/Lecture13/` and are not required to run subsequent activities.
+
+## Lecture 14 (18 December 2026)
+
+Load `include("Lecture14/Lecture14_support.jl")` from the repository root.
+The four activity blocks use the same initial-value problem,
+`y' = y - x^2 + 1` with `y(0) = 0.5` on `[0, 2]`.
+
+1. Compare forward, backward and central Euler with explicit midpoint.
+2. Compare Euler's local defect with its maximum global grid error as the step size is halved.
+3. Compare second-order Taylor with Euler and count evaluations of `f` and its derivatives.
+4. Compare the observed orders of four two-stage Runge–Kutta formulas.
+
+Each block defines its own data. The exact solution is provided as a reference
+for computing errors. In the refinement comparisons, the error ratio divides
+the error at `N` steps by the error at `2N` steps.
