@@ -49,6 +49,8 @@ include("Lecture12/Lecture12_support.jl")
 include("Lecture13/Lecture13_support.jl")
 # or
 include("Lecture14/Lecture14_support.jl")
+# or
+include("Lecture15/Lecture15_support.jl")
 ```
 
 Loading these files defines the shared functions without running the activities.
@@ -74,6 +76,7 @@ folder instead, use `julia --project=..` and include its support file by name.
 | 12 | `Lecture12/Lecture12_support.jl` | Six activities on Broyden convergence, DFT, radix-2 FFT, spectra, convolution and Fourier multipliers |
 | 13 | `Lecture13/Lecture13_support.jl` | Four activities on trigonometric interpolation, DFT versus FFT timing, Euler/midpoint and convergence orders of Taylor/RK2 methods |
 | 14 | `Lecture14/Lecture14_support.jl` | Four activities on Euler methods, local and global error, second-order Taylor, and two-stage Runge–Kutta |
+| 15 | `Lecture15/Lecture15_support.jl` | Three activities on RK2 conditions, RK4 accuracy/work and Adams predictor-corrector |
 
 Lecture 4 Activities 1–3 cover natural and clamped cubic splines, 4–5 cover
 B-spline bases, 6 compares equispaced and Chebyshev nodes, and 7 fits a
@@ -357,3 +360,27 @@ The four activity blocks use the same initial-value problem,
 Each block defines its own data. The exact solution is provided as a reference
 for computing errors. In the refinement comparisons, the error ratio divides
 the error at `N` steps by the error at `2N` steps.
+
+## Lecture 15 (25 December 2026)
+
+Lecture 14 stopped at page 30, the Runge–Kutta history slide. Lecture 15 opens
+with a recap of local truncation error and global error, then continues the
+unfinished two-stage derivation, RK4 with its order proof, Adams methods and
+the ODE connections to AI.
+Load `include("Lecture15/Lecture15_support.jl")` and run Activities 1–3 in order:
+
+1. Check the RK2 conditions for midpoint, modified Euler, a two-thirds stage
+   and a deliberately invalid order-two choice. Print errors and refinement
+   ratios `E_N/E_(2N)`; the first three ratios approach 4 and the last approaches 2.
+2. Compare Euler, midpoint and RK4 on the common smooth IVP. Print errors,
+   observed orders, function-evaluation counts and an equal-budget comparison.
+3. Compare AB4, AB4 with one AM3 correction, and RK4 on the same IVP.
+   `adams_solve` takes three RK4 startup steps and caches the four initial
+   slopes. Each subsequent AB4/predictor-corrector step uses one/two new
+   evaluations. The counts include the startup and final cached slope, giving
+   `N+13` / `2N+10` calls. One correction is not an exact implicit solve.
+
+The exact solutions are supplied reference functions for the error comparisons;
+neither `ode_solve` nor `adams_solve` receives them. `adams_solve` is defined in
+`helper.jl`; no new package is required. All activity blocks run independently.
+Optional exports use `figures/Lecture15/`; create it with `mkpath` first.

@@ -1,4 +1,4 @@
-# Numerical Analysis: shared functions for Lectures 2-13.
+# Numerical Analysis: shared functions for Lectures 2-15.
 # Each lecture support file loads this with:
 #     include(joinpath(@__DIR__, "..", "helper.jl"))
 # Keep helper.jl at the repository root, beside the lecture folders.
@@ -11,7 +11,7 @@ using Plots
 using Printf
 using Random
 
-# SCALAR INITIAL-VALUE PROBLEMS (LECTURE 13)
+# SCALAR INITIAL-VALUE PROBLEMS (LECTURES 13-15)
 """Solve y'=f(x,y), y(a)=y0 on N equal subintervals of [a,b].
 Methods: :euler, :taylor2, :midpoint, :modified_euler, :rk2_two_thirds,
 :rk2 (custom coefficients), or :rk4. All are explicit scalar formulas.
@@ -66,6 +66,47 @@ function ode_solve(f,a::Real,b::Real,y0::Real,N::Integer;
         y[i+1] = next
     end
     return (;x,y,h,rhs_calls,derivative_calls)
+end
+
+"""Solve a scalar IVP on N equal subintervals using :ab4 or
+:predictor_corrector (AB4 prediction and one three-step Adams-Moulton correction).
+Require N>=4. Three RK4 steps supply y_1,y_2,y_3. Cache f at accepted states.
+rhs_calls includes startup, four initial cached slopes and the final cached
+slope: N+13 for AB4, 2N+10 for predictor-corrector. One correction is not an
+exact implicit solve. Return x, y, h, rhs_calls, and startup_steps."""
+function adams_solve(f,a::Real,b::Real,y0::Real,N::Integer;
+        method::Symbol=:predictor_corrector)
+    isfinite(a) && isfinite(b) && a<b || throw(ArgumentError("Require finite a<b."))
+    isfinite(y0) || throw(ArgumentError("The initial value must be finite."))
+    N>=4 || throw(ArgumentError("Adams examples require at least four steps."))
+    method in (:ab4,:predictor_corrector) || throw(ArgumentError("Use :ab4 or :predictor_corrector."))
+    left,right,initial = promote(float(a),float(b),float(y0))
+    x = collect(range(left,right,length=N+1)); h = (right-left)/N
+    y = fill(zero(initial),N+1)
+    rhs_calls = 0
+    function counted_f(xi,yi)
+        value = f(xi,yi); rhs_calls += 1
+        value isa Real && isfinite(value) || throw(ArgumentError("f must return a finite real number."))
+        return value
+    end
+    start = ode_solve(counted_f,left,left+3h,initial,3;method=:rk4)
+    y[1:4] = start.y
+    slopes = similar(y)
+    for i in 1:4
+        slopes[i] = counted_f(x[i],y[i])
+    end
+    for i in 4:N
+        prediction = y[i]+h/24*(55slopes[i]-59slopes[i-1]+37slopes[i-2]-9slopes[i-3])
+        y[i+1] = if method == :ab4
+            prediction
+        else
+            predicted_slope = counted_f(x[i+1],prediction)
+            y[i]+h/24*(9predicted_slope+19slopes[i]-5slopes[i-1]+slopes[i-2])
+        end
+        isfinite(y[i+1]) || throw(ArgumentError("The Adams step produced a nonfinite value."))
+        slopes[i+1] = counted_f(x[i+1],y[i+1])
+    end
+    return (;x,y,h,rhs_calls,startup_steps=3)
 end
 
 # DISCRETE FOURIER TRANSFORMS (LECTURE 12)

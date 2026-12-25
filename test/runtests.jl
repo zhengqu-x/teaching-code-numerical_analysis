@@ -112,7 +112,8 @@ end
                                     ("Lecture11/Lecture11_support.jl",6),
                                     ("Lecture12/Lecture12_support.jl",6),
                                     ("Lecture13/Lecture13_support.jl",4),
-                                    ("Lecture14/Lecture14_support.jl",4))
+                                    ("Lecture14/Lecture14_support.jl",4),
+                                    ("Lecture15/Lecture15_support.jl",3))
         path = joinpath(CODE_ROOT,relative_path)
         source = read(path,String)
         pattern = r"(?ms)^#(?: %% Activity| ACTIVITY) (\d+):[^\n]*\n.*?^[ \t]*#=\n(.*?)^[ \t]*=#"
@@ -120,7 +121,8 @@ end
         @test [parse(Int,m.captures[1]) for m in blocks] == collect(1:count)
         sequential = fresh_scope(:SequentialActivities)
         Base.include(sequential,path)
-        @test !Base.invokelatest(isdefined,sequential,:fig)  # Activity-owned binding; Plots exports grid.
+        # grid is exported by Plots; mc belongs to a classroom activity.
+        @test !Base.invokelatest(isdefined,sequential,:mc)
         for m in blocks
             @test begin
                 Base.include_string(sequential,m.captures[2],path)
@@ -176,8 +178,10 @@ include("secant_broyden.jl")
 
 include("inverse_broyden.jl")
 
-println("All teaching-code tests passed.")
-
 include("fourier.jl")
-
 include("initial_value_problems.jl")
+include("ode_methods.jl")
+
+include("adams_methods.jl")
+
+println("All teaching-code tests passed.")

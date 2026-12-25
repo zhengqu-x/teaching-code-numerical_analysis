@@ -47,3 +47,28 @@
     @test filtered ≈ circular_convolution_fft(ifft_radix2(weights),a) atol=1e-12
     @test norm(imag.(filtered),Inf) < 1e-12
 end
+
+@testset "Lecture 13 trigonometric interpolation" begin
+    rng = MersenneTwister(1313)
+    for N in (1,2,3,4,5,8,9)
+        a = randn(rng,N)
+        nodes = 2pi.*collect(0:N-1)./N
+        c = dft_direct(a)
+        @test trig_value.(Ref(c),nodes) ≈ a atol=3e-12
+        values = trig_value.(Ref(c),range(0.,2pi,length=31))
+        @test maximum(abs.(imag.(values))) < 3e-12
+    end
+    f4(x) = 1+0.5cos(x)+0.5sin(x)-0.5cos(2x)
+    signal(x) = f4(x)+0.5sin(4x)
+    grid = range(0.,2pi,length=81)
+    c4 = dft_direct([1.,2.,0.,1.])
+    @test trig_value.(Ref(c4),grid) ≈ f4.(grid) atol=3e-12
+    nodes9 = 2pi.*collect(0:8)./9
+    @test trig_value.(Ref(dft_direct(signal.(nodes9))),grid) ≈ signal.(grid) atol=3e-12
+    # The even-N endpoint mode is a single cosine, not two equal exponential terms.
+    @test trig_value(dft_direct([1.,-1.,1.,-1.]),pi/4) ≈ 0 atol=1e-12
+    @test trig_value(dft_direct([1.,-1.,1.,-1.]),pi/2) ≈ -1 atol=1e-12
+    @test_throws ArgumentError trig_value(ComplexF64[],0.)
+    @test_throws ArgumentError trig_value([1.,NaN],0.)
+    @test_throws ArgumentError trig_value([1.],Inf)
+end
